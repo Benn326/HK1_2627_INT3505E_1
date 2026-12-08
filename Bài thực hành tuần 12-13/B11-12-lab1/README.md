@@ -304,3 +304,75 @@ $state.ledger | Format-Table id,event_id,order_id,action,delta_amount,currency -
 - Tổng cộng `processed_events_count = 3` (tương ứng đúng 3 sự kiện hợp lệ `paid`, `failed`, `refunded`; sự kiện replay trùng và webhook chữ ký sai đều không làm sai lệch doanh thu).
 
 ![Kiểm thử các trạng thái payment.failed, payment.refunded và trạng thái Merchant](./image/p6.png)
+
+---
+
+## 3. Bài tập về nhà: Phân tích GitHub REST API (Slide trang 40)
+
+Nguồn tài liệu tham khảo chính thức: [GitHub REST API Documentation (`docs.github.com`)](https://docs.github.com/en/rest) — phiên bản `X-GitHub-Api-Version: 2022-11-28`, base URL `https://api.github.com`.
+
+### 3.1. Các API Design Patterns đang được sử dụng trên GitHub REST API
+
+| STT | API Design Pattern (theo slide B11-12) | Endpoint thực tế (tài liệu chính thức) | Mục đích sử dụng |
+|---|---|---|---|
+| 1 | **Standard Methods (CRUD lõi)** | `GET /repos/{owner}/{repo}`<br>`POST /repos/{owner}/{repo}/issues`<br>`DELETE /repos/{owner}/{repo}/issues/comments/{comment_id}` | Chuẩn hóa thao tác đọc, tạo mới, xóa theo đúng ngữ nghĩa HTTP giúp client dự đoán được hành vi. |
+| 2 | **Partial Update (`PATCH`)** | `PATCH /repos/{owner}/{repo}/issues/{issue_number}`<br>`PATCH /repos/{owner}/{repo}` | Chỉ gửi các trường cần thay đổi (`title`, `state`, `body`, `labels`…), tránh bẫy ghi đè mất trường của `PUT`. |
+| 3 | **Custom Methods (hành vi ngoài CRUD)** | `PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge`<br>`PUT /repos/{owner}/{repo}/issues/{issue_number}/lock`<br>`POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun` | Diễn đạt rõ các động tác nghiệp vụ đặc thù (`merge`, `lock`, `rerun`) gắn trực tiếp vào tài nguyên đích thay vì nhét action vào query flag. |
+| 4 | **Filtering + Pagination (`Link` header & Cursor)** | `GET /repos/{owner}/{repo}/issues?state=open&per_page=2&page=1`<br>`GET /repos/{owner}/{repo}/hooks/{hook_id}/deliveries?per_page=30&cursor={cursor}` | Thu hẹp tập dữ liệu bằng query params (`state`, `sort`) trước khi chia trang; trả header `Link` kèm con trỏ `after=...` / `cursor` để tránh lệch trang và giảm tải bộ nhớ. |
+| 5 | **Resource Relationships (Nested, Cross-Reference, Association Resource)** | Nested: `GET /repos/{owner}/{repo}/issues/{issue_number}/comments`<br>Cross-reference: `owner` trong `GET /repos/{owner}/{repo}` (`owner.login`, `owner.url`)<br>Association resource: `GET/PUT/DELETE /orgs/{org}/teams/{team_slug}/memberships/{username}` | Diễn đạt quan hệ cha–con qua đường dẫn lồng nhau; nhúng gọn thông tin tham chiếu kèm URL tránh lặp toàn bộ profile; dùng tài nguyên cầu nối `memberships` khi quan hệ nhiều–nhiều mang metadata (`role`, `state`). |
+| 6 | **Long-Running Operations & Rerunnable Jobs** | Operation dài: `POST /orgs/{org}/migrations` (`202 Accepted`) → poll `GET /orgs/{org}/migrations/{migration_id}`<br>Job chạy lại: `POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches` → mỗi lần chạy tạo một run tại `GET /repos/{owner}/{repo}/actions/runs/{run_id}` | Tách tác vụ tốn thời gian (xuất dữ liệu migration, chạy CI/CD workflow) khỏi một HTTP request đồng bộ; khai báo workflow một lần và kích hoạt chạy lại nhiều lần với lịch sử thực thi riêng. |
+| 7 | **Event-Driven Webhook + HMAC-SHA256 & Deduplication / Rate Limiting** | Đăng ký: `POST /repos/{owner}/{repo}/hooks`<br>Gửi lại delivery: `POST /repos/{owner}/{repo}/hooks/{hook_id}/deliveries/{delivery_id}/attempts`<br>Headers gửi đến receiver: `X-GitHub-Event`, `X-Hub-Signature-256`, `X-GitHub-Delivery`<br>Rate limit & Caching: `X-RateLimit-*`, `Retry-After`, `ETag` / `If-None-Match` | Đẩy sự kiện chủ động thay cho polling; xác thực tính toàn vẹn bằng chữ ký HMAC-SHA256; dùng `X-GitHub-Delivery` (UUID duy nhất) để receiver chống xử lý trùng; bảo vệ server bằng rate limit và giảm băng thông bằng `ETag`. |
+
+### 3.2. Kiểm chứng thực tế các Pattern trên `https://api.github.com`
+
+**Lệnh thực thi (PowerShell):**
+```powershell
+# 1. Kiểm tra Filtering, Cursor/Link Pagination, ETag, RateLimit headers
+curl.exe -sI -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" -H "User-Agent: SOA-B11-12-Lab" "https://api.github.com/repos/octocat/Spoon-Knife/issues?state=open&per_page=2&page=1" | Select-String "^(HTTP/|ETag:|Link:|X-GitHub-Api-Version:|X-RateLimit-)"
+
+# 2. Kiểm tra Standard GET, Selective Embedding / Cross-Reference và Nested URLs
+curl.exe -s -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" -H "User-Agent: SOA-B11-12-Lab" "https://api.github.com/repos/octocat/Hello-World" | ConvertFrom-Json | Select-Object id,full_name,@{N='owner_login';E={$_.owner.login}},@{N='owner_url';E={$_.owner.url}},issues_url,hooks_url,collaborators_url | Format-List
+```
+
+**Kết quả quan sát thực tế:**
+- Endpoint `GET /repos/octocat/Spoon-Knife/issues?state=open&per_page=2&page=1` trả `HTTP/1.1 200 OK` kèm:
+  - `Link: <https://api.github.com/repositories/1300192/issues?state=open&per_page=2&page=2&after=Y3Vyc29yOnYy...>; rel="next"` (minh chứng filtering + cursor pagination qua header `Link`).
+  - `ETag: W/"..."` và bộ header `X-RateLimit-Limit: 60`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`.
+- Endpoint `GET /repos/octocat/Hello-World` trả về đối tượng nhúng gọn `owner` (`owner_login: octocat`, `owner_url: https://api.github.com/users/octocat`) và các liên kết tài nguyên con (`issues_url`, `hooks_url`, `collaborators_url`).
+
+![Kiểm chứng các API Design Patterns trên GitHub REST API](./image/p7.png)
+
+### 3.3. Anti-patterns phát hiện trên GitHub REST API và đề xuất cải thiện
+
+#### 1. Lẫn lộn tài nguyên (Resource Conflation) tại `GET /repos/{owner}/{repo}/issues`
+
+- **Hiện trạng (theo tài liệu chính thức & kiểm chứng thực tế):** GitHub mô hình hóa mọi Pull Request như một Issue nên `GET /repos/{owner}/{repo}/issues` trả về **lẫn cả Issue lẫn Pull Request**; client buộc phải tự kiểm tra sự tồn tại của trường `pull_request` để lọc bỏ.
+- **Tác hại:** Khi gọi `?state=open&per_page=5` trên `octocat/Spoon-Knife`, cả **5/5 bản ghi trả về đều là Pull Request** (`is_pull_request = True`), khiến client cần đọc Issue nhận về `0` Issue thực sự, làm sai lệch kích thước trang (`per_page`) và vi phạm nguyên tắc tài nguyên nhất quán, dự đoán được.
+- **Đề xuất cải thiện:** Tách hẳn tài nguyên tại tầng collection (`/issues` chỉ trả Issue thuần túy, `/pulls` chỉ trả Pull Request), hoặc tối thiểu hỗ trợ query param lọc phía server trước khi phân trang (ví dụ `?type=issue` / `?include_pull_requests=false`).
+
+#### 2. Không hỗ trợ Field Mask (Over-fetching — Slide 9) tại `GET /repos/{owner}/{repo}`
+
+- **Hiện trạng:** Khi gọi `GET /repos/octocat/Hello-World?fields=id,name`, server bỏ qua tham số `fields` và vẫn trả về đầy đủ **84 thuộc tính** (gồm hàng chục trường `*_url` ít dùng), gây lãng phí băng thông và chi phí parse JSON cho client di động hoặc script nhỏ.
+- **Đề xuất cải thiện:** Hỗ trợ mẫu **Partial Retrieval / Field Mask** (ví dụ `?fields=id,name,full_name`) với danh sách trường cho phép (allow-list) để giảm kích thước payload mà không buộc mọi client phải chuyển sang GraphQL.
+
+#### 3. Phân cấp URL quá sâu (Slide 38) và `GET` tạo tác vụ nền `202 Accepted` không có Operation ID (Slide 7 & 12)
+
+- **Hiện trạng (tài liệu chính thức):**
+  - Một số endpoint có đường dẫn lồng 4–5 cấp như `GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}/jobs` hoặc `PUT /orgs/{org}/teams/{team_slug}/repos/{owner}/{repo}`, phụ thuộc chặt vào cấu trúc phân cấp và tên (`owner`/`repo`/`team_slug`) có thể thay đổi.
+  - Endpoint `GET /repos/{owner}/{repo}/stats/contributors` trả `HTTP 202 Accepted` với body rỗng `{}` để kích hoạt tính toán nền khi chưa có cache, nhưng không trả `operation_id` nên client chỉ biết đoán thời gian chờ rồi gọi lại `GET`.
+- **Đề xuất cải thiện:**
+  - Làm phẳng đường dẫn với các tài nguyên đã có định danh duy nhất (ví dụ `GET /actions/runs/{run_id}/jobs?attempt={attempt_number}`).
+  - Tách thao tác tính toán nặng sang `POST /repos/{owner}/{repo}/stats:compute` trả `202 Accepted` kèm `operation_id`, sau đó cho client poll `GET /operations/{operation_id}` theo đúng mẫu Long-Running Operation.
+
+**Lệnh kiểm chứng trực tiếp Anti-pattern 1 & 2 (PowerShell):**
+```powershell
+# 1. Chứng minh GET /issues?per_page=5 trả lẫn 5/5 Pull Requests (Resource Conflation)
+$issues = curl.exe -s -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" -H "User-Agent: SOA-B11-12-Lab" "https://api.github.com/repos/octocat/Spoon-Knife/issues?state=open&per_page=5" | ConvertFrom-Json
+$issues | Select-Object number,state,@{N='is_pull_request';E={$null -ne $_.pull_request}},@{N='user';E={$_.user.login}},@{N='pull_url';E={$_.pull_request.url}} | Format-Table -AutoSize
+
+# 2. Chứng minh GET /repos/{owner}/{repo}?fields=id,name bỏ qua Field Mask (trả đủ 84 trường - Over-fetching)
+$repo = curl.exe -s -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" -H "User-Agent: SOA-B11-12-Lab" "https://api.github.com/repos/octocat/Hello-World?fields=id,name" | ConvertFrom-Json
+Write-Host "Total fields returned even with ?fields=id,name: $(($repo.PSObject.Properties | Measure-Object).Count) fields"
+```
+
+![Kiểm chứng Anti-patterns trên GitHub REST API (Resource Conflation và Over-fetching)](./image/p8.png)
