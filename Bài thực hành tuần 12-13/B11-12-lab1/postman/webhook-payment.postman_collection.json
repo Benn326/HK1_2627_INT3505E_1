@@ -1,0 +1,383 @@
+{
+  "info": {
+    "name": "SOA B11-12 Lab 01 - Webhook Payment System",
+    "description": "Postman collection demo hệ thống Webhook Payment (Flask + SQLite + HMAC-SHA256 + Exponential Backoff Retry + Idempotency).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "sender_url",
+      "value": "http://127.0.0.1:5000"
+    },
+    {
+      "key": "receiver_url",
+      "value": "http://127.0.0.1:5001"
+    },
+    {
+      "key": "webhook_secret",
+      "value": "soa-b11-12-webhook-secret-demo"
+    }
+  ],
+  "item": [
+    {
+      "name": "01a - Health Check Receiver (Merchant :5001)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{receiver_url}}/health",
+          "host": [
+            "{{receiver_url}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Receiver trả HTTP 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Service là merchant-receiver', function () {",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.service).to.eql('merchant-receiver');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "01b - Health Check Sender (Payment Gateway :5000)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{sender_url}}/health",
+          "host": [
+            "{{sender_url}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Sender trả HTTP 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Service là payment-gateway-sender', function () {",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.service).to.eql('payment-gateway-sender');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Trigger payment.paid (500 lần đầu -> Retry Backoff -> 200 OK)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event_id\": \"evt_demo_001\",\n  \"payment_id\": \"pay_1001\",\n  \"order_id\": \"ord_5001\",\n  \"amount\": 250000,\n  \"currency\": \"VND\",\n  \"status\": \"paid\",\n  \"merchant_id\": \"mch_01\"\n}"
+        },
+        "url": {
+          "raw": "{{sender_url}}/payments/events",
+          "host": [
+            "{{sender_url}}"
+          ],
+          "path": [
+            "payments",
+            "events"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Delivery thành công sau retry (HTTP 200)', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Lần 1 trả 500, lần 2 trả 200 và giữ nguyên event_id', function () {",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.delivery_status).to.eql('delivered');",
+              "    pm.expect(data.total_attempts).to.eql(2);",
+              "    pm.expect(data.attempts[0].http_status).to.eql(500);",
+              "    pm.expect(data.attempts[0].backoff_seconds).to.be.above(0);",
+              "    pm.expect(data.attempts[1].http_status).to.eql(200);",
+              "    pm.expect(data.attempts[0].event_id).to.eql(data.attempts[1].event_id);",
+              "    pm.expect(data.attempts[1].receiver_response.business_executed).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Kiểm tra trạng thái Merchant (GET /merchant/state)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{receiver_url}}/merchant/state",
+          "host": [
+            "{{receiver_url}}"
+          ],
+          "path": [
+            "merchant",
+            "state"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Doanh thu được cộng đúng 1 lần', function () {",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.processed_events_count).to.be.at.least(1);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Replay cùng Event ID evt_demo_001 (Chống xử lý trùng)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{sender_url}}/webhooks/replay/evt_demo_001",
+          "host": [
+            "{{sender_url}}"
+          ],
+          "path": [
+            "webhooks",
+            "replay",
+            "evt_demo_001"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Receiver trả HTTP 200 OK (idempotent)', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Bỏ qua nghiệp vụ trùng, không cộng tiền lần 2', function () {",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.replayed).to.eql(true);",
+              "    pm.expect(data.receiver_response.status).to.eql('duplicate_ignored');",
+              "    pm.expect(data.receiver_response.business_executed).to.eql(false);",
+              "    pm.expect(data.receiver_response.business_apply_count).to.eql(1);",
+              "    pm.expect(data.receiver_response.merchant_total_revenue).to.eql(250000);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Kiểm tra chữ ký HMAC-SHA256 không hợp lệ (HTTP 401)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Webhook-Event-Id",
+            "value": "evt_invalid_sig_001"
+          },
+          {
+            "key": "X-Webhook-Timestamp",
+            "value": "{{$timestamp}}"
+          },
+          {
+            "key": "X-Webhook-Signature",
+            "value": "sha256=0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "key": "X-Webhook-Attempt",
+            "value": "1"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"event_id\":\"evt_invalid_sig_001\",\"event_type\":\"payment.paid\",\"occurred_at\":\"2026-12-08T09:30:00Z\",\"data\":{\"payment_id\":\"pay_9999\",\"order_id\":\"ord_9999\",\"amount\":500000,\"currency\":\"VND\",\"status\":\"paid\",\"merchant_id\":\"mch_01\"}}"
+        },
+        "url": {
+          "raw": "{{receiver_url}}/webhooks/payment",
+          "host": [
+            "{{receiver_url}}"
+          ],
+          "path": [
+            "webhooks",
+            "payment"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Từ chối webhook chữ ký sai với HTTP 401', function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "pm.test('Trả mã lỗi invalid_signature', function () {",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.error).to.eql('invalid_signature');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Trigger payment.failed (trạng thái failed)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event_id\": \"evt_demo_002\",\n  \"payment_id\": \"pay_1002\",\n  \"order_id\": \"ord_5002\",\n  \"amount\": 150000,\n  \"currency\": \"VND\",\n  \"status\": \"failed\",\n  \"reason\": \"insufficient_funds\",\n  \"merchant_id\": \"mch_01\"\n}"
+        },
+        "url": {
+          "raw": "{{sender_url}}/payments/events",
+          "host": [
+            "{{sender_url}}"
+          ],
+          "path": [
+            "payments",
+            "events"
+          ]
+        }
+      }
+    },
+    {
+      "name": "07 - Trigger payment.refunded (trạng thái refunded)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event_id\": \"evt_demo_003\",\n  \"payment_id\": \"pay_1001\",\n  \"order_id\": \"ord_5001\",\n  \"amount\": 250000,\n  \"currency\": \"VND\",\n  \"status\": \"refunded\",\n  \"reason\": \"customer_requested\",\n  \"merchant_id\": \"mch_01\"\n}"
+        },
+        "url": {
+          "raw": "{{sender_url}}/payments/events",
+          "host": [
+            "{{sender_url}}"
+          ],
+          "path": [
+            "payments",
+            "events"
+          ]
+        }
+      }
+    },
+    {
+      "name": "08 - Xem lịch sử delivery & retry của evt_demo_001 trên Sender",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{sender_url}}/webhooks/events/evt_demo_001",
+          "host": [
+            "{{sender_url}}"
+          ],
+          "path": [
+            "webhooks",
+            "events",
+            "evt_demo_001"
+          ]
+        }
+      }
+    },
+    {
+      "name": "09a - Reset dữ liệu Receiver (Merchant)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{receiver_url}}/merchant/reset",
+          "host": [
+            "{{receiver_url}}"
+          ],
+          "path": [
+            "merchant",
+            "reset"
+          ]
+        }
+      }
+    },
+    {
+      "name": "09b - Reset dữ liệu Sender (Payment Gateway)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{sender_url}}/sender/reset",
+          "host": [
+            "{{sender_url}}"
+          ],
+          "path": [
+            "sender",
+            "reset"
+          ]
+        }
+      }
+    }
+  ]
+}
