@@ -8,6 +8,8 @@ from flask import Flask, jsonify, request
 from sqlalchemy import Column, DateTime, Integer, String, create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+from analytics import install_analytics
+
 BASE_DIR = Path(__file__).resolve().parent
 VERSION = "2026-08-31"
 TIERS = {
@@ -67,6 +69,8 @@ def create_app(db_url: Optional[str] = None, seed: bool = True) -> Flask:
     app.extensions["db_engine"] = engine
     app.extensions["db_session_factory"] = SessionLocal
     app.extensions["db_base"] = Base
+
+    install_analytics(app, SessionLocal, engine, register_metrics_route=True)
 
     def _call_count(cid: str) -> int:
         with SessionLocal() as db:

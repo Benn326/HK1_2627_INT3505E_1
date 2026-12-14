@@ -198,3 +198,72 @@ tests/test_sdk.py::test_does_not_retry_4xx_raises_api_error_immediately PASSED [
 | 2.1 | `pip install --no-build-isolation -e .` và `c.pricing()` | `Successfully installed uetshop-sdk-0.1.0` và dict bảng giá `2026-08-31` | Cài editable thành công và output `c.pricing()` | `image/p4.png` |
 | 2.2 | Validate key sai, `c.usage('c1', tier='gold')`, retry `429 -> 503 -> 200` | `ValueError`, `APIError status=400` (không retry), và mốc thời gian backoff `~1s -> ~2s -> 200` | Output của cả 3 kịch bản kiểm tra trên PowerShell | `image/p5.png` |
 | 2.3 | `.\.venv\Scripts\python.exe -m pytest -v tests/test_sdk.py` | `6 passed` | Toàn bộ kết quả chạy `pytest -v` của SDK | `image/p6.png` |
+
+---
+
+## 3. Lab 03 – Analytics Middleware (Trang 21)
+
+Tích hợp `analytics.py` vào Flask API hiện tại bằng `install_analytics(app, SessionLocal, engine)`:
+- Dùng hook `before_request` / `after_request` đo `latency_ms` bằng `time.perf_counter()`.
+- Lưu model `ApiEvent` (`id`, `customer_id`, `endpoint`, `status`, `latency_ms`, `timestamp`) vào SQLite thông qua SQLAlchemy.
+- Loại trừ `/api/v1/admin/*`, `/admin/*`, `/health` để không làm sai lệch metrics; chỉ ghi `X-Customer-Id` (mặc định `"anon"`), không lưu API Key, Bearer token hay PII.
+- Endpoint `GET /api/v1/admin/metrics` tính `today_calls` (từ `00:00:00` UTC hôm nay) và `api_mau_30d` (số `customer_id` riêng biệt trong 30 ngày gần nhất).
+
+### 3.1. Gửi request với các `X-Customer-Id` khác nhau và kiểm tra bảng `api_events` trong SQLite
+
+**Lệnh thực thi (Terminal 2 — PowerShell, khi `app.py` đang chạy tại `:5000`):**
+```powershell
+curl.exe -s -H "X-Customer-Id: cust_a" http://127.0.0.1:5000/api/v1/pricing | Out-Null
+curl.exe -s -H "X-Customer-Id: cust_a" "http://127.0.0.1:5000/api/v1/usage/c1?tier=free" | Out-Null
+curl.exe -s -H "X-Customer-Id: cust_b" "http://127.0.0.1:5000/api/v1/usage/c2?tier=free" | Out-Null
+curl.exe -s -H "X-Customer-Id: cust_c" "http://127.0.0.1:5000/api/v1/usage/c1?tier=invalid" | Out-Null
+curl.exe -s -H "X-Customer-Id: ignored" http://127.0.0.1:5000/health | Out-Null
+
+.\.venv\Scripts\python.exe -c "import sqlite3; con = sqlite3.connect('app.db'); print('\n'.join(str(r) for r in con.execute('SELECT id, customer_id, endpoint, status, round(latency_ms,3), timestamp FROM api_events')))"
+```
+
+**Output:**
+- Ghi nhận đúng `4` bản ghi của `cust_a` (2 calls), `cust_b` (1 call), `cust_c` (1 call `400`) kèm `latency_ms` và `timestamp`; `/health` không bị ghi vào bảng `api_events`.
+
+![Gửi nhiều request với X-Customer-Id và kiểm tra SQLite api_events](./image/p7.png)
+
+### 3.2. Gọi `GET /api/v1/admin/metrics` trước và sau khi phát sinh thêm traffic từ khách hàng mới
+
+**Lệnh thực thi (Terminal 2 — PowerShell):**
+```powershell
+curl.exe -i http://127.0.0.1:5000/api/v1/admin/metrics
+curl.exe -s -H "X-Customer-Id: cust_d" http://127.0.0.1:5000/api/v1/pricing | Out-Null
+curl.exe -s -H "X-Customer-Id: cust_d" "http://127.0.0.1:5000/api/v1/usage/c3?tier=pro" | Out-Null
+curl.exe -i http://127.0.0.1:5000/api/v1/admin/metrics
+```
+
+**Response:**
+- Lần gọi đầu trả `{"api_mau_30d": 3, "today_calls": 4}`.
+- Sau khi `cust_d` gửi thêm 2 request, lần gọi tiếp theo trả `{"api_mau_30d": 4, "today_calls": 6}` (chứng minh metric cập nhật đúng theo traffic thực tế và bản thân endpoint admin không tự cộng thêm lượt gọi).
+
+![Demo GET /api/v1/admin/metrics thay đổi theo traffic mới](./image/p8.png)
+
+### 3.3. Kiểm thử toàn bộ bộ test Lab 01 – Lab 03 bằng `pytest`
+
+**Lệnh thực thi (PowerShell):**
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v tests/
+```
+
+**Output:**
+```text
+tests/test_analytics.py::test_records_api_events_with_latency_and_customer_id PASSED [  6%]
+tests/test_analytics.py::test_excludes_admin_metrics_and_health_endpoints PASSED [ 12%]
+tests/test_analytics.py::test_metrics_time_windows_today_and_30d_mau PASSED [ 18%]
+tests/test_analytics.py::test_sensitive_headers_not_stored_in_events PASSED [ 25%]
+...
+16 passed in 0.65s
+```
+
+![Kết quả chạy pytest toàn bộ Lab 01-03](./image/p9.png)
+
+| Bước | Lệnh demo | Kết quả cần thấy | Nội dung cần chụp | Tên ảnh |
+|---|---|---|---|---|
+| 3.1 | Gửi request với `cust_a`, `cust_b`, `cust_c`, `/health` và truy vấn `api_events` | Có đúng 4 dòng (`cust_a`..`cust_c`), đủ 6 cột, không ghi `/health` và không lộ token | Các lệnh gửi request và kết quả truy vấn `app.db` | `image/p7.png` |
+| 3.2 | `GET /api/v1/admin/metrics` trước và sau 2 request của `cust_d` | `today_calls` tăng `4 -> 6`, `api_mau_30d` tăng `3 -> 4` | Output của cả 2 lần gọi `/api/v1/admin/metrics` | `image/p8.png` |
+| 3.3 | `.\.venv\Scripts\python.exe -m pytest -v tests/` | `16 passed` (gồm test kiểm chứng khung thời gian hôm nay / 30 ngày) | Kết quả chạy `pytest -v tests/` | `image/p9.png` |
