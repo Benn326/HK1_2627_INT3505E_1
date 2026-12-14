@@ -1,0 +1,6 @@
+flask==3.1.2
+sqlalchemy==2.0.36
+flask-limiter==3.12
+requests==2.32.3
+pytest==8.4.2
+setuptools>=68
