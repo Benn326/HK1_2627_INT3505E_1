@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Business Plan — UETShop Inventory & Catalog API</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 13mm 14mm 13mm 14mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #1e293b;
+      font-size: 9.5pt;
+      line-height: 1.42;
+      margin: 0;
+      padding: 0;
+    }
+    .page-break {
+      page-break-before: always;
+    }
+    .header-banner {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 16px 20px;
+      border-radius: 8px;
+      border-left: 6px solid #0ea5e9;
+      margin-bottom: 12px;
+    }
+    .header-banner .tag {
+      font-size: 8.5pt;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: #38bdf8;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .header-banner h1 {
+      margin: 0 0 6px 0;
+      font-size: 17.5pt;
+      line-height: 1.2;
+      color: #ffffff;
+    }
+    .header-banner p {
+      margin: 0;
+      font-size: 9.3pt;
+      color: #cbd5e1;
+    }
+    h2 {
+      font-size: 12pt;
+      color: #0f172a;
+      border-bottom: 2px solid #0ea5e9;
+      padding-bottom: 3px;
+      margin: 11px 0 7px 0;
+    }
+    h3 {
+      font-size: 10.2pt;
+      color: #0369a1;
+      margin: 8px 0 4px 0;
+    }
+    p { margin: 0 0 6px 0; text-align: justify; }
+    ul { margin: 4px 0 7px 18px; padding: 0; }
+    li { margin-bottom: 3px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6px 0 10px 0;
+      font-size: 8.6pt;
+      break-inside: avoid;
+    }
+    th {
+      background: #0f172a;
+      color: #ffffff;
+      text-align: left;
+      padding: 5px 7px;
+      font-weight: 600;
+    }
+    td {
+      border: 1px solid #cbd5e1;
+      padding: 5px 7px;
+      vertical-align: top;
+    }
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      margin: 7px 0 10px 0;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+      margin: 6px 0 8px 0;
+    }
+    .card {
+      border: 1px solid #cbd5e1;
+      border-top: 3px solid #0ea5e9;
+      border-radius: 6px;
+      padding: 8px 10px;
+      background: #f8fafc;
+    }
+    .card-warn {
+      border-top-color: #ef4444;
+    }
+    .card-ok {
+      border-top-color: #10b981;
+    }
+    .card .num {
+      font-size: 13.5pt;
+      font-weight: 700;
+      color: #0369a1;
+      margin-bottom: 2px;
+    }
+    .card .lbl {
+      font-size: 8.3pt;
+      color: #475569;
+    }
+    .callout {
+      background: #f0f9ff;
+      border-left: 4px solid #0284c7;
+      padding: 7px 11px;
+      margin: 7px 0 9px 0;
+      border-radius: 0 6px 6px 0;
+      font-size: 9pt;
+      break-inside: avoid;
+    }
+    .badge {
+      display: inline-block;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-weight: 600;
+      font-size: 8pt;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .footer-note {
+      margin-top: 10px;
+      padding-top: 6px;
+      border-top: 1px solid #cbd5e1;
+      font-size: 8.2pt;
+      color: #64748b;
+    }
+    code {
+      background: #e2e8f0;
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-family: Consolas, monospace;
+      font-size: 8.5pt;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TRANG 1: TỔNG QUAN SẢN PHẨM & PROBLEM / PERSONA -->
+  <div class="header-banner">
+    <div class="tag">SOA · Buổi 13 · API Productization &amp; Business Model · Deliverable 1</div>
+    <h1>Kế hoạch Kinh doanh: UETShop Inventory &amp; Catalog API</h1>
+    <p>Sản phẩm hóa REST API quản lý tồn kho và giữ hàng thời gian thực cho doanh nghiệp bán lẻ đa kênh (Omnichannel SMEs)</p>
+  </div>
+
+  <div class="callout">
+    <strong>Đề xuất tái sử dụng từ Repository:</strong> Tổng hợp kiến trúc từ <strong>Tuần 7</strong> (<code>product-api</code> — CRUD sản phẩm, kiểm tra &amp; đặt giữ tồn kho <code>/reserve</code> chống bán vượt tồn), <strong>Tuần 6</strong> (<code>keys.py</code> — xác thực <code>X-API-Key</code> băm SHA-256 &amp; phân quyền scopes), <strong>Tuần 11</strong> (<code>Flask-Limiter</code> — bảo vệ lưu lượng) và <strong>Tuần 14 Lab 03</strong> (<code>analytics.py</code> — đo usage, latency &amp; API MAU).
+  </div>
+
+  <h2>1. Problem &amp; Persona (Vấn đề, Khách hàng Mục tiêu &amp; Dẫn chứng Thực tế)</h2>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="num">$22 tỷ USD</div>
+      <div class="lbl">GMV thương mại điện tử Việt Nam năm 2024 (~60% kinh tế số $36 tỷ, tăng 16% YoY) — <em>Google, Temasek &amp; Bain (e-Conomy SEA 2024)</em>.</div>
+    </div>
+    <div class="card card-warn">
+      <div class="num">$1.77 nghìn tỷ</div>
+      <div class="lbl">Thiệt hại sai lệch tồn kho bán lẻ toàn cầu 2023 ($1.2T hết hàng + $562B dư tồn, ~7.2% doanh thu) — <em>IHL Group (2023)</em>.</div>
+    </div>
+    <div class="card card-ok">
+      <div class="num">82% · 65%</div>
+      <div class="lbl">82% tổ chức theo hướng API-first và 65% tạo doanh thu trực tiếp từ API năm 2025 — <em>Postman State of the API (2025)</em>.</div>
+    </div>
+  </div>
+
+  <h3>1.1. Vấn đề cốt lõi (Pain Point)</h3>
+  <p>Các nhà bán lẻ vừa và nhỏ (SMEs) tại Việt Nam hiện bán đồng thời trên website riêng, ứng dụng di động và các sàn thương mại điện tử (Shopee, Lazada, TikTok Shop). Khi không có lớp API tồn kho tập trung hỗ trợ giữ hàng nguyên tử (atomic reservation):</p>
+  <ul>
+    <li><strong>Bán vượt tồn kho (Overselling):</strong> Hai đơn hàng đồng thời trên hai kênh cùng mua sản phẩm cuối cùng dẫn đến hủy đơn, phạt điểm vận hành sàn và mất uy tín thương hiệu.</li>
+    <li><strong>Độ trễ đồng bộ và giải pháp hiện tại kém:</strong> Đồng bộ bằng file CSV thủ công hoặc cron job 15–30 phút/lần không đáp ứng được kịch bản livestream flash-sale; phần mềm ERP truyền thống chi phí triển khai cao, thiếu API tài liệu rõ ràng và thiếu SDK cho đội ngũ dev nội bộ.</li>
+    <li><strong>Rào cản Developer Experience (DX):</strong> Theo <em>DX Report 2024</em> (khảo sát hơn 800 kỹ sư), <strong>68% kỹ sư coi DX kém là lý do số 1 khiến họ từ bỏ một API</strong>.</li>
+  </ul>
+
+  <h3>1.2. Khách hàng mục tiêu (Target Persona)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 24%;">Persona</th>
+        <th style="width: 38%;">Bối cảnh &amp; Nỗi đau chính</th>
+        <th style="width: 38%;">Giá trị UETShop Inventory API mang lại</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>1. Technical Lead / Backend Dev</strong><br><span class="badge">Primary User</span></td>
+        <td>Làm việc tại SME bán lẻ (500–20.000 SKU), cần tích hợp đồng bộ tồn kho vào web/app và webhook sàn trong 1–2 ngày thay vì tự code cơ chế lock/rate-limit.</td>
+        <td>Tích hợp nhanh (&lt; 5 phút từ lúc nhận <code>X-API-Key</code> đến response <code>200 OK</code> đầu tiên), có endpoint <code>/reserve</code> chống bán âm và thông báo lỗi JSON nhất quán.</td>
+      </tr>
+      <tr>
+        <td><strong>2. E-commerce Ops Manager / CTO</strong><br><span class="badge">Economic Buyer</span></td>
+        <td>Chịu KPI giảm tỷ lệ hủy đơn do hết hàng đột ngột và kiểm soát chi phí hạ tầng IT theo mùa cao điểm (11/11, 12/12, Tết).</td>
+        <td>Bảng giá 3 tier minh bạch, dễ dự báo chi phí hàng tháng, có dashboard metrics theo dõi lượng gọi và khả năng mở rộng lưu lượng tức thời.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- TRANG 2: BUSINESS MODEL & PRICING -->
+  <div class="page-break"></div>
+
+  <h2>2. Business Model &amp; Chiến lược Định giá (3 Tier Cụ thể)</h2>
+
+  <h3>2.1. Lựa chọn mô hình kinh doanh</h3>
+  <p>Sản phẩm áp dụng mô hình <strong>04 – Tiered Subscription kết hợp Freemium &amp; Overage</strong> (trong 7 mô hình API theo phân loại NordicAPIs / Bruno Pedro, Chương 3 &amp; Chương 8). Theo Postman <em>State of the API Report 2025</em>, trong số 65% doanh nghiệp kiếm tiền từ API, có tới <strong>74% đạt ít nhất 10% tổng doanh thu từ API</strong>.</p>
+  <ul>
+    <li><strong>Tại sao không chọn Free thuần túy?</strong> API là sản phẩm cốt lõi trực tiếp tạo doanh thu (không có sản phẩm B2B SaaS đi kèm khác để thu gián tiếp), do đó mô hình Free 100% sẽ không bù đắp được chi phí cơ sở dữ liệu và băng thông (Slide 5).</li>
+    <li><strong>Tại sao không chọn Pay-per-call thuần túy?</strong> Các cửa hàng SME cần mức ngân sách cố định hàng tháng dễ dự đoán (Predictable Revenue — Slide 8 &amp; 12), trong khi gói Subscription kèm quota lớn và phụ phí vượt ngưỡng vừa giữ barrier vào thấp (Free tier) vừa đảm bảo biên lợi nhuận khi khách hàng tăng trưởng đột biến dịp sale.</li>
+    <li><strong>Gắn kết với Bruno Pedro (Chương 3 &amp; Chương 9):</strong> Giá bán từng tier được thiết kế dựa trên chi phí thực thi thực tế (compute, lưu trữ PostgreSQL, băng thông) và vòng đời giá trị khách hàng (CLTV), biến bản đặc tả OpenAPI thành server Flask MVP chạy được và đo lường được.</li>
+  </ul>
+
+  <h3>2.2. Bảng giá 3 Tier khởi điểm (Version <code>2026-08-31</code>)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 16%;">Tier</th>
+        <th style="width: 18%;">Giá cố định / tháng</th>
+        <th style="width: 22%;">Quota &amp; Overage</th>
+        <th style="width: 18%;">Rate Ceiling</th>
+        <th style="width: 26%;">Tính năng &amp; Hỗ trợ</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Free</strong><br><span class="badge">Sandbox / Đánh giá</span></td>
+        <td><strong>$0 / tháng</strong></td>
+        <td>10.000 calls / tháng<br>(Khóa mềm hoặc nâng cấp; vượt ngưỡng tính $0.50 / 1k calls)</td>
+        <td>10 req / phút<br>(trên mỗi API Key)</td>
+        <td>Tối đa 500 SKU, 1 API Key (<code>sk_test_</code>), tài liệu Quickstart, hỗ trợ cộng đồng (GitHub Discussions).</td>
+      </tr>
+      <tr>
+        <td><strong>Pro</strong><br><span class="badge">Phổ biến nhất · SME</span></td>
+        <td><strong>$29 / tháng</strong></td>
+        <td>1.000.000 calls / tháng<br>Overage: <strong>$0.30 / 1k calls</strong></td>
+        <td>120 req / phút<br>(burst hỗ trợ flash-sale)</td>
+        <td>Không giới hạn SKU, hỗ trợ <code>/reserve</code> nguyên tử, 5 API Keys phân quyền scope, Analytics Dashboard, hỗ trợ Email 24h.</td>
+      </tr>
+      <tr>
+        <td><strong>Enterprise</strong><br><span class="badge">Chuỗi bán lẻ / ERP</span></td>
+        <td><strong>$299 / tháng</strong></td>
+        <td>10.000.000 calls / tháng<br>Overage: <strong>$0.10 / 1k calls</strong></td>
+        <td>Đàm phán (tối thiểu 1.000 req / phút)</td>
+        <td>Cam kết Uptime SLA 99.95%, Audit Log 90 ngày, cảnh báo tồn kho thấp qua Webhook, hỗ trợ kênh riêng &amp; onboarding kỹ thuật.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>Cơ chế giới hạn chống lạm dụng (3 lớp theo Slide 6):</strong> Kết hợp <em>Quantity limit</em> (quota theo tháng), <em>Rate ceiling</em> (Header <code>X-RateLimit-Remaining</code> tránh spam làm nghẽn DB), và <em>Feature gate</em> (phân quyền scope <code>admin:metrics</code>, SLA và Audit Log chỉ mở ở gói trả phí).
+  </div>
+
+  <!-- TRANG 3: GO-TO-MARKET & KPIS / NORTH STAR METRIC -->
+  <div class="page-break"></div>
+
+  <h2>3. Chiến lược Go-to-Market (GTM)</h2>
+
+  <h3>3.1. Lựa chọn GTM Motion: Hybrid (PLG dưới + SLG trên)</h3>
+  <p>Áp dụng quy tắc ngón tay cái (Slide 22): gói <strong>Free ($0)</strong> và <strong>Pro ($29/tháng)</strong> có deal size nhỏ (&lt; $500/tháng) và chu kỳ quyết định dưới 1 tuần nên đi theo hướng <strong>Product-Led Growth (PLG)</strong> — developer tự đăng ký, lấy <code>X-API-Key</code> sandbox và gọi thử trong dưới 5 phút không cần gặp sales. Khi khách hàng đạt &gt; 80% quota gói Pro hoặc cần tích hợp ERP đa chi nhánh (gói Enterprise $299+/tháng), đội ngũ triển khai <strong>Sales-Led Growth (SLG)</strong> để tư vấn SLA và ký hợp đồng tùy biến.</p>
+
+  <div class="callout">
+    <strong>Case Study tham chiếu thực tế (Slide 8 &amp; Slide 22):</strong>
+    <ul style="margin-bottom: 0;">
+      <li><strong>Algolia Search API:</strong> Áp dụng mô hình Freemium + Tiered (<em>Build</em> miễn phí 10.000 requests/tháng → <em>Grow</em> tự nâng cấp bằng thẻ → <em>Premium</em> kèm SLA doanh nghiệp). Nhờ quy trình self-serve billing mượt mà, nhiều cohort của Algolia đạt tỷ lệ chuyển đổi <strong>Free → Paid từ 5% đến 8%</strong> (cao hơn mức trung bình B2B 2–5%).</li>
+      <li><strong>MongoDB Atlas:</strong> Gói miễn phí 512MB tự phục vụ ở đáy phễu; khi khách hàng dùng đạt ngưỡng 80% tài nguyên, hệ thống kích hoạt cảnh báo để Account Manager chủ động liên hệ tư vấn nâng cấp.</li>
+    </ul>
+  </div>
+
+  <h2>4. North Star Metric, 3 KPIs &amp; Mục tiêu 6 Tháng Đầu</h2>
+
+  <h3>4.1. North Star Metric (NSM)</h3>
+  <p><strong>NSM đề xuất:</strong> <code>Weekly Active Stock-Sync &amp; Reservation Calls by Repeat Merchants</code> (Số lượt gọi đồng bộ/giữ tồn kho hàng tuần từ các merchant quay lại sử dụng đều đặn).</p>
+  <ul>
+    <li><strong>Thỏa mãn 4 tiêu chí NSM (Slide 20):</strong> (1) <em>Leading indicator</em> dự báo sớm việc vượt quota và nâng cấp lên Pro; (2) Đo đúng <em>giá trị thực</em> merchant nhận được (ngăn bán âm) thay vì số đăng ký ảo hay tổng request spam; (3) <em>Steer-able</em> theo độ ổn định endpoint &amp; tốc độ SDK; (4) <em>Shared</em> giữa đội Backend, Product và Sales.</li>
+  </ul>
+
+  <h3>4.2. Bộ 3 KPIs trọng tâm và mục tiêu trong 6 tháng đầu</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 22%;">KPI &amp; Công thức</th>
+        <th style="width: 22%;">Ngưỡng chuẩn ngành (Slide 19)</th>
+        <th style="width: 26%;">Mục tiêu 6 tháng đầu</th>
+        <th style="width: 30%;">Cơ sở đo lường trong MVP</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>1. API MAU</strong><br><code>COUNT(DISTINCT customer_id)</code> trong 30 ngày</td>
+        <td>Tăng trưởng &gt; 10%/tháng (Moesif benchmark B2B)</td>
+        <td><strong>150 API MAU</strong> vào cuối Tháng 6 (tốc độ tăng &ge; 20%/tháng từ mốc 40 MAU ở Tháng 1)</td>
+        <td>Truy vấn trực tiếp từ bảng <code>api_events</code> qua endpoint <code>GET /api/v1/admin/metrics</code> (<code>api_mau_30d</code>).</td>
+      </tr>
+      <tr>
+        <td><strong>2. TTFHW &amp; Độ tin cậy</strong><br>Thời gian đến 200 OK đầu tiên; <code>p99</code> &amp; <code>5xx rate</code></td>
+        <td>TTFHW &lt; 5 phút; <code>p99 &lt; 300ms</code>; <code>5xx &lt; 0.05%</code></td>
+        <td><strong>TTFHW &lt; 5 phút</strong>;<br><strong>p99 &lt; 200ms</strong>; <strong>5xx &lt; 0.05%</strong></td>
+        <td>Đo từ <code>latency_ms</code> và <code>status</code> trong <code>api_events</code> + Quickstart README 3 bước.</td>
+      </tr>
+      <tr>
+        <td><strong>3. Free → Paid Conversion &amp; MRR</strong><br>Tỷ lệ nâng cấp trả phí sau 90 ngày</td>
+        <td>2% – 5% (B2B SaaS / API)</td>
+        <td><strong>4.0% conversion</strong> (~10 khách Pro + 1 Enterprise = <strong>$625 MRR</strong> vào Tháng 6)</td>
+        <td>Theo dõi số lượt gọi theo khách hàng và chính sách nâng cấp khi chạm 80% quota.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- TRANG 4: RỦI RO & PHÂN TÍCH TÀI CHÍNH HẠ TẦNG -->
+  <div class="page-break"></div>
+
+  <h2>5. Phân tích 3 Nhóm Rủi ro &amp; Phương án Đối phó</h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 17%;">Nhóm rủi ro</th>
+        <th style="width: 40%;">Mô tả tác động thực tế</th>
+        <th style="width: 43%;">Phương án kỹ thuật &amp; vận hành đối phó</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Technical Risk</strong><br>(Kỹ thuật &amp; Hiệu năng)</td>
+        <td>Xung đột ghi (write lock) trên SQLite và race condition khi nhiều request <code>/reserve</code> đồng thời lúc flash-sale dẫn đến âm kho; middleware analytics ghi đồng bộ làm tăng latency.</td>
+        <td>Giai đoạn MVP dùng SQLite để tối ưu chi phí; khi vượt ngưỡng traffic chuyển sang PostgreSQL với <code>SELECT ... FOR UPDATE</code>, dùng Redis backend cho <code>Flask-Limiter</code> và đẩy <code>ApiEvent</code> qua hàng đợi bất đồng bộ (Slide 21).</td>
+      </tr>
+      <tr>
+        <td><strong>Market Risk</strong><br>(Thị trường &amp; Cạnh tranh)</td>
+        <td>Các nền tảng ERP/POS lớn tích hợp sẵn tính năng đồng bộ miễn phí; breaking change làm gãy hệ thống merchant khiến khách hàng rời bỏ sang đối thủ.</td>
+        <td>Tập trung vào DX vượt trội (TTFHW &lt; 5 phút, lỗi JSON actionable, Python SDK sẵn retry), áp dụng URI versioning (<code>/api/v1</code>) và chính sách deprecation tối thiểu 12 tháng kèm header <code>Sunset</code> (Slide 23).</td>
+      </tr>
+      <tr>
+        <td><strong>Regulatory Risk</strong><br>(Pháp lý &amp; Bảo mật dữ liệu)</td>
+        <td>Tại Việt Nam, <strong>Nghị định 13/2023/NĐ-CP</strong> và <strong>Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15</strong> (cùng Nghị định 356/2025/NĐ-CP) yêu cầu báo cáo vi phạm dữ liệu tới Bộ Công an trong <strong>72 giờ</strong> và xóa/cung cấp dữ liệu theo yêu cầu trong <strong>72 giờ</strong>.</td>
+        <td>Áp dụng tối thiểu hóa dữ liệu (PII minimization): bảng <code>api_events</code> chỉ lưu <code>customer_id</code> ẩn danh, không lưu API Key/token hay thông tin khách mua lẻ; khóa API được băm một chiều SHA-256 (<code>auth.py</code>); lưu audit log để sẵn sàng xử lý sự cố &lt; 72 giờ.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>6. Ước tính Doanh thu &amp; Chi phí Hạ tầng (Kiểm chứng Tính khả thi)</h2>
+  <p>Trả lời câu hỏi cốt lõi từ Bruno Pedro (<em>Building an API Product</em>): <strong>"Liệu mô hình doanh thu có đủ chi trả chi phí hạ tầng hay không?"</strong> Chi phí đám mây được tham chiếu theo bảng giá công khai của <strong>DigitalOcean</strong> (2025) và <strong>Cloudflare</strong>:</p>
+
+  <div class="grid-2">
+    <div>
+      <h3>6.1. Chi phí hạ tầng thực tế theo hai giai đoạn</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Thành phần hạ tầng</th>
+            <th>MVP (T1–T3)</th>
+            <th>Scale (Tháng 6)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>App Server (Basic Droplet 4GB RAM / 2 vCPU, 80GB SSD, 4TB transfer — DigitalOcean)</td>
+            <td>$24 / thg<br>(1 node)</td>
+            <td>$48 / thg<br>(2 nodes LB)</td>
+          </tr>
+          <tr>
+            <td>Database (Managed PostgreSQL — DigitalOcean: 1GB Single Node $15; 2GB HA $60)</td>
+            <td>$15 / thg<br>(1GB Single)</td>
+            <td>$60 / thg<br>(2GB + Standby HA)</td>
+          </tr>
+          <tr>
+            <td>Edge CDN / WAF / TLS (Cloudflare Free) &amp; Monitoring / Domain / Backup</td>
+            <td>$11 / thg<br>(Domain+Logs)</td>
+            <td>$30 / thg<br>(Redis + Alerts)</td>
+          </tr>
+          <tr>
+            <td><strong>Tổng chi phí hạ tầng (COGS)</strong></td>
+            <td><strong>$50 / tháng</strong></td>
+            <td><strong>$138 / tháng</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3>6.2. Dự phóng doanh thu &amp; Biên lợi nhuận (6 tháng đầu)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Giai đoạn</th>
+            <th>Cơ cấu khách hàng &amp; Usage</th>
+            <th>MRR</th>
+            <th>Lợi nhuận gộp</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Tháng 1–2</strong><br>(Launch)</td>
+            <td>40–60 Free MAU; <strong>2 Pro</strong> ($29×2) — đạt điểm hòa vốn hạ tầng ngay từ 2 khách Pro</td>
+            <td><strong>$58</strong></td>
+            <td>+$8<br>(13.8%)</td>
+          </tr>
+          <tr>
+            <td><strong>Tháng 4</strong><br>(Tăng trưởng)</td>
+            <td>95 Free MAU; <strong>6 Pro</strong> ($174) + overage 40k calls ($12)</td>
+            <td><strong>$186</strong></td>
+            <td>+$136<br>(73.1%)</td>
+          </tr>
+          <tr>
+            <td><strong>Tháng 6</strong><br>(Mục tiêu)</td>
+            <td>139 Free MAU; <strong>10 Pro</strong> ($290) + <strong>1 Enterprise</strong> ($299) + overage 120k calls ($36)</td>
+            <td><strong>$625</strong></td>
+            <td><strong>+$487<br>(77.9%)</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Kết luận tính khả thi:</strong> Với cấu trúc chi phí cố định tối ưu ở mức <strong>$50/tháng</strong> giai đoạn đầu, dự án <strong>hòa vốn hạ tầng chỉ với 2 khách hàng Pro ($58 &gt; $50)</strong>. Đến Tháng 6, chi phí hạ tầng ($138) chiếm <strong>22.1% doanh thu ($625)</strong>, đạt <strong>biên lợi nhuận gộp 77.9%</strong> — thỏa mãn ngưỡng chi phí biên &lt; 30% giá bán (Slide 11) để tiếp tục tái đầu tư vào phát triển SDK và hỗ trợ khách hàng.
+  </div>
+
+  <!-- TRANG 5: KIẾN TRÚC TÁI SỬ DỤNG & TÀI LIỆU THAM KHẢO -->
+  <div class="page-break"></div>
+
+  <h2>7. Kiến trúc Flask MVP &amp; Lộ trình Tái sử dụng Mã nguồn</h2>
+  <p>Thay vì viết lại từ đầu, hệ thống MVP (Deliverable 2) tái sử dụng trực tiếp các module đã kiểm chứng trong các tuần học trước và mở rộng theo đúng chuẩn API Productization:</p>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 24%;">Thành phần hệ thống</th>
+        <th style="width: 28%;">Nguồn tái sử dụng trong Repo</th>
+        <th style="width: 48%;">Cải tiến cho Sản phẩm Thương mại (B13 MVP)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Domain Tồn kho &amp; Sản phẩm</strong></td>
+        <td><code>Bài thực hành tuần 7/product-api</code> (Product schema &amp; <code>/reserve</code>)</td>
+        <td>Cung cấp bộ endpoint thực tế: <code>GET /api/v1/products</code> (phân trang), <code>POST /api/v1/products</code> (validate SKU trùng 409), <code>GET /api/v1/products/&lt;id&gt;</code> và <code>POST /api/v1/products/&lt;id&gt;/reserve</code> lưu SQLite thật.</td>
+      </tr>
+      <tr>
+        <td><strong>Xác thực API Key &amp; Scopes</strong></td>
+        <td><code>Bài thực hành tuần 6/keys.py</code> (băm SHA-256 &amp; <code>X-API-Key</code>)</td>
+        <td>Chuyển sang SQLAlchemy model <code>ApiKeyRecord</code>, phân quyền rõ <code>products:read</code>, <code>products:write</code> và <code>admin:metrics</code>; trả HTTP 401 khi sai/thiếu key và HTTP 403 khi thiếu quyền admin.</td>
+      </tr>
+      <tr>
+        <td><strong>Rate Limiting</strong></td>
+        <td><code>Bài thực hành tuần 11/B10-btvn2/security.py</code> (<code>Flask-Limiter</code>)</td>
+        <td>Áp dụng giới hạn theo từng API Key, bật <code>headers_enabled=True</code> để luôn trả header <code>X-RateLimit-Remaining</code> giúp client tự điều tiết lưu lượng và trả HTTP 429 khi vượt ngưỡng.</td>
+      </tr>
+      <tr>
+        <td><strong>Analytics &amp; KPI Metrics</strong></td>
+        <td><code>Bài thực hành tuần 14/analytics.py</code> (Lab 03)</td>
+        <td>Tích hợp trực tiếp <code>install_analytics</code> ghi <code>ApiEvent</code> (latency, status, <code>customer_id</code> gắn từ <code>X-API-Key</code>) và bảo vệ <code>GET /api/v1/admin/metrics</code> bằng quyền <code>admin:metrics</code>.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>8. Tài liệu Tham khảo Chính thức</h2>
+  <ul>
+    <li><strong>Bruno Pedro (2022)</strong>, <em>Building an API Product: Design, Implement, Release, and Maintain API Products</em>, Packt Publishing — Chương 3 (API-as-a-Product &amp; Monetization) và Chương 9 (Development Techniques).</li>
+    <li><strong>Google, Temasek &amp; Bain &amp; Company (2024)</strong>, <em>e-Conomy SEA 2024 Report — Vietnam Digital Economy</em> (<a href="https://economysea.withgoogle.com/">economysea.withgoogle.com</a>): Số liệu quy mô kinh tế số $36 tỷ USD và thương mại điện tử $22 tỷ USD tại Việt Nam.</li>
+    <li><strong>IHL Group (2023)</strong>, <em>Inventory Distortion – The Good, the Bad, the Ugly</em>: Số liệu tổn thất tồn kho bán lẻ toàn cầu $1.77 nghìn tỷ USD ($1.2T hết hàng, $562B dư tồn).</li>
+    <li><strong>Postman (2024–2025)</strong>, <em>State of the API Report</em> (<a href="https://www.postman.com/state-of-api/">postman.com/state-of-api</a>): Số liệu 82% áp dụng API-first, 65% tạo doanh thu từ API và 74% đạt ≥10% tỷ trọng doanh thu.</li>
+    <li><strong>DX Report (2024)</strong> &amp; <strong>Slide bài giảng SOA – Buổi 13 (UET-VNU)</strong>: Dữ liệu khảo sát 800+ kỹ sư (68% rời bỏ API vì DX kém), benchmark KPI (Moesif, Stripe, Algolia) và 3 chiến lược GTM.</li>
+    <li><strong>DigitalOcean Pricing (2025)</strong> (<a href="https://www.digitalocean.com/pricing">digitalocean.com/pricing</a>): Đơn giá Basic Droplet ($24/tháng cho 4GB RAM/2 vCPU) và Managed PostgreSQL ($15/tháng cho 1GB Single Node; $60/tháng cho 2GB HA).</li>
+    <li><strong>Quốc hội &amp; Chính phủ Việt Nam</strong>: Nghị định 13/2023/NĐ-CP và Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 (Nghị định 356/2025/NĐ-CP) về quy định thời hạn 72 giờ thông báo sự cố và xử lý yêu cầu xóa dữ liệu.</li>
+  </ul>
+
+  <div class="footer-note">
+    UETShop Inventory &amp; Catalog API · Business Plan (SOA – Buổi 13) · Tài liệu tổng hợp và phân tích từ số liệu công khai có trích dẫn.
+  </div>
+
+</body>
+</html>

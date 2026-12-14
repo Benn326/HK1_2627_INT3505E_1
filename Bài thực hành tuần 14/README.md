@@ -267,3 +267,72 @@ tests/test_analytics.py::test_sensitive_headers_not_stored_in_events PASSED [ 25
 | 3.1 | Gửi request với `cust_a`, `cust_b`, `cust_c`, `/health` và truy vấn `api_events` | Có đúng 4 dòng (`cust_a`..`cust_c`), đủ 6 cột, không ghi `/health` và không lộ token | Các lệnh gửi request và kết quả truy vấn `app.db` | `image/p7.png` |
 | 3.2 | `GET /api/v1/admin/metrics` trước và sau 2 request của `cust_d` | `today_calls` tăng `4 -> 6`, `api_mau_30d` tăng `3 -> 4` | Output của cả 2 lần gọi `/api/v1/admin/metrics` | `image/p8.png` |
 | 3.3 | `.\.venv\Scripts\python.exe -m pytest -v tests/` | `16 passed` (gồm test kiểm chứng khung thời gian hôm nay / 30 ngày) | Kết quả chạy `pytest -v tests/` | `image/p9.png` |
+
+---
+
+## 4. BTVN – Business Plan & Flask MVP (Trang 24)
+
+Sản phẩm hóa **UETShop Inventory & Catalog API** (tái sử dụng schema Product & `/reserve` từ Tuần 7, xác thực `X-API-Key` băm SHA-256 & scopes từ Tuần 6, `Flask-Limiter` từ Tuần 11 và Analytics Middleware từ Lab 03):
+
+- **Deliverable 1 – Business Plan (5 trang PDF):** [UETShop_Inventory_API_Business_Plan.pdf](./B13-btvn/UETShop_Inventory_API_Business_Plan.pdf) (mã nguồn HTML: [business_plan.html](./B13-btvn/business_plan.html)) trình bày Problem & Persona (kèm số liệu Google/Temasek/Bain 2024, IHL Group 2023, Postman 2024–2025, DX Report 2024), Business Model *Tiered Subscription + Freemium & Overage* 3 tier (`Free $0`, `Pro $29`, `Enterprise $299`), chiến lược *Hybrid GTM* (Algolia & MongoDB Atlas), NSM + 3 KPIs, 3 nhóm rủi ro (gồm Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 & Nghị định 13/2023/NĐ-CP) và ước tính tài chính theo giá DigitalOcean ($50/tháng giai đoạn MVP, hòa vốn tại 2 khách Pro, biên lợi nhuận gộp 77.9% ở Tháng 6).
+- **Deliverable 2 – Flask MVP:** Mã nguồn tại [`B13-btvn/mvp/`](./B13-btvn/mvp/) ([README riêng ≤ 1 trang](./B13-btvn/mvp/README.md), [`app.py`](./B13-btvn/mvp/app.py), [`auth.py`](./B13-btvn/mvp/auth.py), [`analytics.py`](./B13-btvn/mvp/analytics.py), [`tests/test_mvp.py`](./B13-btvn/mvp/tests/test_mvp.py)).
+
+**Khởi chạy Flask MVP (Terminal 1 — PowerShell):**
+```powershell
+$env:PORT = "5002"; $env:RATE_LIMIT = "5 per minute"
+.\.venv\Scripts\python.exe B13-btvn\mvp\app.py
+```
+
+### 4.1. Kiểm tra Authentication (`401`), `GET list`, `POST create`, `GET by-id` và `X-RateLimit-Remaining`
+
+**Lệnh thực thi (Terminal 2 — PowerShell):**
+```powershell
+curl.exe -i -H "X-API-Key: wrong_key" http://127.0.0.1:5002/api/v1/products
+curl.exe -i -H "X-API-Key: sk_test_uetshop_merchant_001" http://127.0.0.1:5002/api/v1/products
+curl.exe -i -X POST -H "X-API-Key: sk_test_uetshop_merchant_001" -H "Content-Type: application/json" -d '{\"sku\":\"SP-MN-003\",\"name\":\"USB-C_Hub\",\"description\":\"Hub_6_in_1\",\"price_cents\":450000,\"qty_in_stock\":15}' http://127.0.0.1:5002/api/v1/products
+curl.exe -i -H "X-API-Key: sk_test_uetshop_merchant_001" http://127.0.0.1:5002/api/v1/products/3
+```
+
+**Response:**
+- Key sai trả `HTTP 401 UNAUTHORIZED` (`invalid_api_key`).
+- Các request hợp lệ trả `HTTP 200 OK` / `201 CREATED` kèm header `X-RateLimit-Limit: 5` và `X-RateLimit-Remaining: 4`.
+
+![Demo auth 401 và CRUD sản phẩm trên Flask MVP](./image/p10.png)
+
+### 4.2. Kiểm tra Rate Limiting (`HTTP 429`) và bảo vệ endpoint Admin Metrics (`403` vs `200`)
+
+**Lệnh thực thi (Terminal 2 — PowerShell):**
+```powershell
+1..5 | ForEach-Object { $c = curl.exe -s -o NUL -w "%{http_code}" -H "X-API-Key: sk_test_uetshop_merchant_001" http://127.0.0.1:5002/api/v1/products; Write-Host "Req $_ -> HTTP $c" }
+curl.exe -i -H "X-API-Key: sk_test_uetshop_merchant_001" http://127.0.0.1:5002/api/v1/products
+curl.exe -i -H "X-API-Key: sk_test_uetshop_merchant_001" http://127.0.0.1:5002/api/v1/admin/metrics
+curl.exe -i -H "X-API-Key: sk_live_uetshop_admin_001" http://127.0.0.1:5002/api/v1/admin/metrics
+```
+
+**Response:**
+- Vượt `5 per minute` trả `HTTP 429 TOO MANY REQUESTS` với `X-RateLimit-Remaining: 0` (`rate_limit_exceeded`).
+- Key merchant gọi `/api/v1/admin/metrics` bị chặn `HTTP 403 FORBIDDEN` (`insufficient_scope`); key admin trả `HTTP 200 OK` (`api_mau_30d: 2`, `today_calls: 10`, `total_products: 3`).
+
+![Demo rate limit 429 và bảo vệ admin metrics](./image/p11.png)
+
+### 4.3. Kiểm thử tự động MVP (10 pytest cases) & xác nhận PDF Business Plan 5 trang
+
+**Lệnh thực thi (PowerShell):**
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v B13-btvn\mvp\tests\test_mvp.py
+.\.venv\Scripts\python.exe -c "import re; from pathlib import Path; p=Path('B13-btvn/UETShop_Inventory_API_Business_Plan.pdf'); n=len(re.findall(rb'/Type\s*/Page\b(?!s)', p.read_bytes())); print(f'PDF: {p} | {p.stat().st_size} bytes | {n} pages')"
+```
+
+**Output:**
+```text
+10 passed in 1.42s
+PDF: B13-btvn\UETShop_Inventory_API_Business_Plan.pdf | 284218 bytes | 5 pages
+```
+
+![Kết quả chạy pytest MVP và xác nhận PDF 5 trang](./image/p12.png)
+
+| Bước | Lệnh demo | Kết quả cần thấy | Nội dung cần chụp | Tên ảnh |
+|---|---|---|---|---|
+| 4.1 | `curl.exe` sai key, `GET /products`, `POST /products`, `GET /products/3` | `401 invalid_api_key`, `200`/`201` có `X-RateLimit-Remaining` | Cả 4 request và JSON response + headers | `image/p10.png` |
+| 4.2 | Vượt rate limit (`1..5`), `GET /admin/metrics` bằng key merchant và key admin | `429` (`X-RateLimit-Remaining: 0`), `403 insufficient_scope`, `200` metrics | Kết quả HTTP 429 và phân quyền 403/200 admin | `image/p11.png` |
+| 4.3 | `pytest -v B13-btvn\mvp\tests\test_mvp.py` và kiểm tra PDF | `10 passed`, PDF `284218 bytes | 5 pages` | Toàn bộ 10 test case pass + thông số PDF | `image/p12.png` |
